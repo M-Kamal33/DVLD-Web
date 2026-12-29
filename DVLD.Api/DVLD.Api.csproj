@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UserSecretsId>dvld-api</UserSecretsId>
+  </PropertyGroup>
+  <!-- The desktop layers are compiled as they are, so both apps share one copy of the code. -->
+  <ItemGroup>
+    <Compile Include="..\DVLD_Buisness\*.cs" LinkBase="Business" />
+    <Compile Include="..\DVLD_DataAccess\*.cs" LinkBase="DataAccess" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Data.SqlClient" Version="4.9.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.*" />
+  </ItemGroup>
+</Project>

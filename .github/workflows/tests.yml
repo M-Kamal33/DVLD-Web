@@ -1,0 +1,39 @@
+name: Tests
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Ci_only_Passw0rd!
+        ports: ["1433:1433"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build DVLD.Api -c Release
+      - name: Create the database
+        env:
+          ID: ${{ job.services.sql.id }}
+        run: |
+          sqlcmd() { docker exec "$ID" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Ci_only_Passw0rd!' "$@"; }
+          for i in $(seq 30); do sqlcmd -Q "SELECT 1" && break; sleep 3; done
+          docker cp Database/DVLD.sql "$ID:/tmp/DVLD.sql"
+          sqlcmd -b -f 65001 -i /tmp/DVLD.sql
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: Run the API and test it
+        env:
+          ConnectionStrings__DVLD: Server=localhost;Database=DVLD;User Id=sa;Password=Ci_only_Passw0rd!;
+        run: |
+          dotnet run --project DVLD.Api -c Release --no-build > api.log 2>&1 &
+          for i in $(seq 30); do curl -s -o /dev/null http://localhost:5080/swagger/index.html && break; sleep 2; done
+          { python3 tests/smoke.py && python3 tests/ui.py; } || { cat api.log; exit 1; }
